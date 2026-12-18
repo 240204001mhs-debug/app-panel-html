@@ -16,7 +16,9 @@
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-body {
+html, body {
+  width: 100%;
+  overflow-x: hidden;
   font-family: 'Montserrat', sans-serif;
   background-color: #0B1120;
   background-image: url('https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?q=80&w=1080&auto=format&fit=crop');
@@ -25,7 +27,6 @@ body {
   background-attachment: fixed;
   color: #E2E8F0;
   padding-bottom: 90px;
-  overflow-x: hidden;
 }
 
 body::before {
@@ -36,7 +37,15 @@ body::before {
   z-index: 1;
 }
 
-.container { position: relative; z-index: 10; max-width: 600px; margin: auto; padding: 20px; }
+.container {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 600px;
+  margin: auto;
+  padding: 20px;
+  overflow-x: hidden;
+}
 
 .tab-content { display: none; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .tab-content.active { display: block; }
@@ -84,21 +93,47 @@ body::before {
   padding: 20px;
   margin-bottom: 16px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  overflow-x: hidden;
 }
 .panel h3 { color: #FDE047; font-size: 14px; letter-spacing: 1px; margin-bottom: 15px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 10px; }
 
 input, button, textarea {
-  width: 100%; padding: 14px; margin: 6px 0;
-  background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px; color: white; font-family: 'Montserrat', sans-serif; font-size: 14px;
+  width: 100%;
+  padding: 14px;
+  margin: 6px 0;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: white;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 14px;
   outline: none;
 }
 input:focus, textarea:focus { border-color: #FDE047; background: rgba(0,0,0,0.4); }
-button { background: linear-gradient(135deg, #FDE047, #D4AF37); color: #0B1120; font-weight: 800; border: none; cursor: pointer; letter-spacing: 1px; margin-top: 8px; border-radius: 12px; }
+
+button {
+  background: linear-gradient(135deg, #FDE047, #D4AF37);
+  color: #0B1120;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  letter-spacing: 1px;
+  margin-top: 8px;
+  border-radius: 12px;
+  white-space: normal;
+  word-wrap: break-word;
+}
 button:active { transform: scale(0.97); }
 button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); }
 
-.row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 14px; }
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 14px;
+}
 .row:last-child { border-bottom: none; }
 .row b { color: #FDE047; font-size: 16px; }
 .lamp-status { font-size: 11px; padding: 4px 10px; border-radius: 10px; background: rgba(255,255,255,0.05); color: #94A3B8; }
@@ -114,6 +149,30 @@ button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px so
   display: grid; place-items: center; margin: 0 auto;
   background: linear-gradient(135deg, #38BDF8, #0284C7);
   color: white; border: none; box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+}
+
+/* ===== FIX INPUT JAM AGAR TIDAK GESER DI ANDROID ===== */
+input[type="time"] {
+  min-width: 0;
+  width: 100%;
+}
+
+.jam-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.jam-row input[type="time"] {
+  flex: 1 1 45%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 380px) {
+  .jam-row input[type="time"] {
+    flex: 1 1 100%;
+  }
 }
 
 .bottom-nav {
@@ -229,7 +288,7 @@ button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px so
   <div class="panel">
     <h3>⚙️ Mode Jadwal</h3>
     <button onclick="kirimPerintah('MODE_AUTO')" class="btn-sec" style="margin-bottom:10px;">AKTIFKAN MODE OTOMATIS</button>
-    <div style="display:flex; gap:10px;">
+    <div class="jam-row">
       <input type="time" id="manualSubuh" value="04:30">
       <input type="time" id="manualZuhur" value="12:05">
       <input type="time" id="manualAshar" value="15:20">
@@ -461,13 +520,11 @@ function mulaiDengar() {
   else recognition.start();
 }
 
-
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js');
-    });
-  }
-  
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js');
+  });
+}
 </script>
 </body>
 </html>
