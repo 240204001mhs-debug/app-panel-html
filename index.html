@@ -135,6 +135,7 @@ button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px so
   font-size: 14px;
 }
 .row:last-child { border-bottom: none; }
+.row span { color: #E2E8F0; font-weight: 600; }
 .row b { color: #FDE047; font-size: 16px; }
 .lamp-status { font-size: 11px; padding: 4px 10px; border-radius: 10px; background: rgba(255,255,255,0.05); color: #94A3B8; }
 
@@ -151,26 +152,36 @@ button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px so
   color: white; border: none; box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
 }
 
-/* ===== FIX INPUT JAM AGAR TIDAK GESER DI ANDROID ===== */
-input[type="time"] {
-  min-width: 0;
-  width: 100%;
-}
-
-.jam-row {
+/* ===== GRID JADWAL DENGAN LABEL ===== */
+.jam-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin: 10px 0;
 }
 
-.jam-row input[type="time"] {
+.jam-item {
   flex: 1 1 45%;
   min-width: 0;
-  box-sizing: border-box;
+}
+
+.jam-item label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #FDE047;
+  margin-bottom: 4px;
+  letter-spacing: 1px;
+}
+
+.jam-item input[type="time"] {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
 }
 
 @media (max-width: 380px) {
-  .jam-row input[type="time"] {
+  .jam-item {
     flex: 1 1 100%;
   }
 }
@@ -288,12 +299,28 @@ input[type="time"] {
   <div class="panel">
     <h3>⚙️ Mode Jadwal</h3>
     <button onclick="kirimPerintah('MODE_AUTO')" class="btn-sec" style="margin-bottom:10px;">AKTIFKAN MODE OTOMATIS</button>
-    <div class="jam-row">
-      <input type="time" id="manualSubuh" value="04:30">
-      <input type="time" id="manualZuhur" value="12:05">
-      <input type="time" id="manualAshar" value="15:20">
-      <input type="time" id="manualMagrib" value="18:15">
-      <input type="time" id="manualIsya" value="19:30">
+    
+    <div class="jam-grid">
+      <div class="jam-item">
+        <label>Subuh</label>
+        <input type="time" id="manualSubuh" value="04:30">
+      </div>
+      <div class="jam-item">
+        <label>Zuhur</label>
+        <input type="time" id="manualZuhur" value="12:05">
+      </div>
+      <div class="jam-item">
+        <label>Asar</label>
+        <input type="time" id="manualAshar" value="15:20">
+      </div>
+      <div class="jam-item">
+        <label>Magrib</label>
+        <input type="time" id="manualMagrib" value="18:15">
+      </div>
+      <div class="jam-item">
+        <label>Isya</label>
+        <input type="time" id="manualIsya" value="19:30">
+      </div>
     </div>
     <button onclick="kirimJadwalManual()">SIMPAN JADWAL MANUAL</button>
   </div>
