@@ -97,7 +97,7 @@ body::before {
 }
 .panel h3 { color: #FDE047; font-size: 14px; letter-spacing: 1px; margin-bottom: 15px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 10px; }
 
-input, button, textarea {
+input, button, textarea, select {
   width: 100%;
   padding: 14px;
   margin: 6px 0;
@@ -109,7 +109,8 @@ input, button, textarea {
   font-size: 14px;
   outline: none;
 }
-input:focus, textarea:focus { border-color: #FDE047; background: rgba(0,0,0,0.4); }
+select option { background: #0B1120; color: white; }
+input:focus, textarea:focus, select:focus { border-color: #FDE047; background: rgba(0,0,0,0.4); }
 
 button {
   background: linear-gradient(135deg, #FDE047, #D4AF37);
@@ -159,32 +160,13 @@ button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px so
   gap: 10px;
   margin: 10px 0;
 }
-
-.jam-item {
-  flex: 1 1 45%;
-  min-width: 0;
-}
-
+.jam-item { flex: 1 1 45%; min-width: 0; }
 .jam-item label {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  color: #FDE047;
-  margin-bottom: 4px;
-  letter-spacing: 1px;
+  display: block; font-size: 11px; font-weight: 700;
+  color: #FDE047; margin-bottom: 4px; letter-spacing: 1px;
 }
-
-.jam-item input[type="time"] {
-  width: 100%;
-  margin: 0;
-  min-width: 0;
-}
-
-@media (max-width: 380px) {
-  .jam-item {
-    flex: 1 1 100%;
-  }
-}
+.jam-item input[type="time"] { width: 100%; margin: 0; min-width: 0; }
+@media (max-width: 380px) { .jam-item { flex: 1 1 100%; } }
 
 .bottom-nav {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
@@ -288,39 +270,29 @@ button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px so
 <!-- TAB 3: SETELAN -->
 <div id="tab-setelan" class="tab-content">
   <div class="panel">
-    <h3>📍 Pengaturan Lokasi Masjid</h3>
+    <h3>📍 Pengaturan Lokasi & Zona Waktu</h3>
     <label>Lintang (Latitude)</label>
     <input type="number" id="inputLat" step="0.0001" value="-8.6000" placeholder="Contoh: -8.5833">
     <label>Bujur (Longitude)</label>
     <input type="number" id="inputLon" step="0.0001" value="116.1333" placeholder="Contoh: 116.1167">
-    <button onclick="kirimKoordinat()" style="background:#0284c7">SIMPAN KOORDINAT</button>
+    <label>Zona Waktu</label>
+    <select id="inputTz">
+      <option value="7">WIB (UTC+7)</option>
+      <option value="8" selected>WITA (UTC+8)</option>
+      <option value="9">WIT (UTC+9)</option>
+    </select>
+    <button onclick="kirimKoordinat()" style="background:#0284c7">SIMPAN KOORDINAT & ZONA WAKTU</button>
   </div>
   
   <div class="panel">
     <h3>⚙️ Mode Jadwal</h3>
     <button onclick="kirimPerintah('MODE_AUTO')" class="btn-sec" style="margin-bottom:10px;">AKTIFKAN MODE OTOMATIS</button>
-    
     <div class="jam-grid">
-      <div class="jam-item">
-        <label>Subuh</label>
-        <input type="time" id="manualSubuh" value="04:30">
-      </div>
-      <div class="jam-item">
-        <label>Zuhur</label>
-        <input type="time" id="manualZuhur" value="12:05">
-      </div>
-      <div class="jam-item">
-        <label>Asar</label>
-        <input type="time" id="manualAshar" value="15:20">
-      </div>
-      <div class="jam-item">
-        <label>Magrib</label>
-        <input type="time" id="manualMagrib" value="18:15">
-      </div>
-      <div class="jam-item">
-        <label>Isya</label>
-        <input type="time" id="manualIsya" value="19:30">
-      </div>
+      <div class="jam-item"><label>Subuh</label><input type="time" id="manualSubuh" value="04:30"></div>
+      <div class="jam-item"><label>Zuhur</label><input type="time" id="manualZuhur" value="12:05"></div>
+      <div class="jam-item"><label>Asar</label><input type="time" id="manualAshar" value="15:20"></div>
+      <div class="jam-item"><label>Magrib</label><input type="time" id="manualMagrib" value="18:15"></div>
+      <div class="jam-item"><label>Isya</label><input type="time" id="manualIsya" value="19:30"></div>
     </div>
     <button onclick="kirimJadwalManual()">SIMPAN JADWAL MANUAL</button>
   </div>
@@ -341,18 +313,9 @@ button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px so
 
 <!-- NAVIGASI BAWAH -->
 <div class="bottom-nav">
-  <div class="nav-item active" onclick="bukaTab('home', this)">
-    <div class="icon">🏠</div>
-    <span>HOME</span>
-  </div>
-  <div class="nav-item" onclick="bukaTab('kontrol', this)">
-    <div class="icon">💡</div>
-    <span>KONTROL</span>
-  </div>
-  <div class="nav-item" onclick="bukaTab('setelan', this)">
-    <div class="icon">⚙️</div>
-    <span>SETELAN</span>
-  </div>
+  <div class="nav-item active" onclick="bukaTab('home', this)"><div class="icon">🏠</div><span>HOME</span></div>
+  <div class="nav-item" onclick="bukaTab('kontrol', this)"><div class="icon">💡</div><span>KONTROL</span></div>
+  <div class="nav-item" onclick="bukaTab('setelan', this)"><div class="icon">⚙️</div><span>SETELAN</span></div>
 </div>
 
 <div id="toast"></div>
@@ -471,11 +434,18 @@ function kirimPerintah(perintah) {
 function kirimKoordinat() {
   const lat = document.getElementById("inputLat").value;
   const lon = document.getElementById("inputLon").value;
+  const tz = document.getElementById("inputTz").value;
   if (!lat || !lon) { tampilkanToast("Isi Lintang dan Bujur!", "error"); return; }
-  const perintah = "KOORDINAT:" + lat + "," + lon;
-  client.publish("smartjam/masjid/control", perintah, { qos: 1 }, function(err) {
-    if (err) tampilkanToast("Gagal mengirim koordinat!", "error");
-    else tampilkanToast("Koordinat berhasil dikirim ke ESP32!");
+  
+  // Kirim koordinat
+  const perintahKoordinat = "KOORDINAT:" + lat + "," + lon;
+  client.publish("smartjam/masjid/control", perintahKoordinat, { qos: 1 });
+  
+  // Kirim zona waktu
+  const perintahZona = "ZONA:" + tz;
+  client.publish("smartjam/masjid/control", perintahZona, { qos: 1 }, function(err) {
+    if (err) tampilkanToast("Gagal mengirim zona waktu!", "error");
+    else tampilkanToast("Koordinat & Zona Waktu dikirim!");
   });
 }
 
