@@ -1,527 +1,365 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SMART MOSQUE - App</title>
+// ==========================================
+// SMART MOSQUE FINAL - UTC OFFSET DINAMIS
+// ==========================================
+// 3.3V: OLED
+// VIN 5V: Relay & Buzzer
+// GND: OLED, Relay, Buzzer
+// GPIO 21 SDA OLED
+// GPIO 22 SCL OLED
+// GPIO 18 I/O Buzzer
+// GPIO 25 IN1 Relay Teras
+// GPIO 26 IN2 Relay Dalam
+// GPIO 27 IN3 Relay Luar
+// GPIO 14 IN4 Relay Extra
 
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0B1120">
-<link rel="apple-touch-icon" href="icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&family=Cinzel:wght@700&display=swap" rel="stylesheet">
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <PubSubClient.h>
+#include <Wire.h>
+#include <time.h>
+#include <math.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <WiFiManager.h> 
+#include <Preferences.h>
 
-<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
+// ==========================================
+// 1. SERTIFIKAT ROOT CA
+// ==========================================
+const char* root_ca = R"EOF(
+-----BEGIN CERTIFICATE-----
+MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiw0BAQsFADBh
+MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
+d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH
+MjAeFw0xMzA4MDExMjAwMDBaFw0zODAxMTUyMDAwMDBaMGExCzAJBgNVBAYTAlVT
+MRUwEwYDVQQKEwxEaWdpY2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5j
+b20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG
+9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI
+2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULecYxpsMNzaHxmx
+1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQ
+q2EGnI/yuum06ZIya7XzV+hdG82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5Wz
+tCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9g+UQ
+vIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAP
+BgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV
+5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY
+1Yl9PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4
+NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/Jsw1HKj2ZL7tcu7XUIOGZX1NG
+Fdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ91
+8rGOmaFvE7FBcf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTe
+pLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyNxF1WW6LZZm6zNTfl
+MrY=
+-----END CERTIFICATE-----
+)EOF";
 
-<style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
+// ==========================================
+// 2. KONFIGURASI MQTT
+// ==========================================
+const char* mqtt_server = "i165de43.ala.asia-southeast1.emqxsl.com";
+const int mqtt_port = 8883;
+const char* mqtt_user = "smart230506";
+const char* mqtt_password = "smart230506";
 
-html, body {
-  width: 100%;
-  overflow-x: hidden;
-  font-family: 'Montserrat', sans-serif;
-  background-color: #0B1120;
-  background-image: url('https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?q=80&w=1080&auto=format&fit=crop');
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
-  color: #E2E8F0;
-  padding-bottom: 90px;
+WiFiClientSecure secureClient;
+PubSubClient mqttClient(secureClient);
+Preferences preferences;
+
+// ==========================================
+// 3. PIN HARDWARE
+// ==========================================
+#define BUZZER_PIN 18
+#define RELAY_TERAS 25
+#define RELAY_DALAM 26
+#define RELAY_LUAR  27
+#define RELAY_EXTRA 14
+#define RELAY_ACTIVE_LOW true 
+
+// ==========================================
+// 4. OLED SETUP
+// ==========================================
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+#define OLED_ADDR 0x3C
+Adafruit_SSD1306 oled(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+// ==========================================
+// 5. VARIABEL GLOBAL
+// ==========================================
+bool lampuTerasMenyala = false, lampuDalamMenyala = false, lampuLuarMenyala = false, lampuExtraMenyala = false;
+int buzzerDuration = 2000;
+bool alarmAktif = true;
+unsigned long lastMqttAttempt = 0, lastMqttPublish = 0;
+String prayerNotification = "";
+char prayerTimes[5][6];
+char prayerNames[5][8] = {"Subuh", "Zuhur", "Ashar", "Magrib", "Isya'"};
+bool modeManual = false;
+
+// Koordinat & Zona Waktu (Dinamis)
+double LATITUDE = -8.6000; 
+double LONGITUDE = 116.1333;
+double TIMEZONE = 8.0; // Default WITA, bisa diubah ke angka berapa saja (misal 7, 8, 9, 5.5, 6.5)
+const double IHTIYAT = 2.0;
+
+// ==========================================
+// 6. FUNGSI LAMPU
+// ==========================================
+void setLampu(int pin, bool &statusVar, bool nyala, const char* topikStatus) {
+  statusVar = nyala;
+  digitalWrite(pin, RELAY_ACTIVE_LOW ? (nyala ? LOW : HIGH) : (nyala ? HIGH : LOW));
+  if (mqttClient.connected()) mqttClient.publish(topikStatus, nyala ? "ON" : "OFF", true);
 }
+void setLampuTeras(bool nyala) { setLampu(RELAY_TERAS, lampuTerasMenyala, nyala, "smartjam/masjid/lampu/teras/status"); }
+void setLampuDalam(bool nyala) { setLampu(RELAY_DALAM, lampuDalamMenyala, nyala, "smartjam/masjid/lampu/dalam/status"); }
+void setLampuLuar(bool nyala)  { setLampu(RELAY_LUAR,  lampuLuarMenyala,  nyala, "smartjam/masjid/lampu/luar/status"); }
+void setLampuExtra(bool nyala) { setLampu(RELAY_EXTRA, lampuExtraMenyala, nyala, "smartjam/masjid/lampu/extra/status"); }
 
-body::before {
-  content: "";
-  position: fixed;
-  top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(11, 17, 32, 0.75);
-  z-index: 1;
-}
+// ==========================================
+// 7. CALLBACK MQTT
+// ==========================================
+void mqttCallback(char* topic, byte* payload, unsigned int length) {
+  String pesan = "";
+  for (unsigned int i = 0; i < length; i++) pesan += (char)payload[i];
 
-.container {
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  max-width: 600px;
-  margin: auto;
-  padding: 20px;
-  overflow-x: hidden;
-}
+  if (String(topic) == "smartjam/masjid/lampu/teras/set") { String cmd = pesan; cmd.trim(); setLampuTeras(cmd.equalsIgnoreCase("ON")); return; }
+  if (String(topic) == "smartjam/masjid/lampu/dalam/set") { String cmd = pesan; cmd.trim(); setLampuDalam(cmd.equalsIgnoreCase("ON")); return; }
+  if (String(topic) == "smartjam/masjid/lampu/luar/set")  { String cmd = pesan; cmd.trim(); setLampuLuar(cmd.equalsIgnoreCase("ON")); return; }
+  if (String(topic) == "smartjam/masjid/lampu/extra/set") { String cmd = pesan; cmd.trim(); setLampuExtra(cmd.equalsIgnoreCase("ON")); return; }
 
-.tab-content { display: none; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.tab-content.active { display: block; }
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.header {
-  text-align: center;
-  padding: 20px;
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(15px);
-  border: 1px solid rgba(253, 224, 71, 0.15);
-  border-radius: 24px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-  margin-bottom: 20px;
-}
-.header h1 { font-family: 'Cinzel', serif; color: #FDE047; font-size: 22px; letter-spacing: 2px; }
-.header p { font-size: 11px; color: #94A3B8; letter-spacing: 1px; margin-top: 5px; }
-
-.status {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 6px 16px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 800;
-  background: rgba(220, 38, 38, 0.15);
-  color: #FCA5A5;
-  border: 1px solid rgba(220, 38, 38, 0.3);
-}
-.status.connected {
-  background: rgba(22, 163, 74, 0.15);
-  color: #86EFAC;
-  border-color: rgba(22, 163, 74, 0.3);
-}
-
-.panel {
-  background: rgba(30, 41, 59, 0.4);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 24px;
-  padding: 20px;
-  margin-bottom: 16px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  overflow-x: hidden;
-}
-.panel h3 { color: #FDE047; font-size: 14px; letter-spacing: 1px; margin-bottom: 15px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 10px; }
-
-input, button, textarea, select {
-  width: 100%;
-  padding: 14px;
-  margin: 6px 0;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  color: white;
-  font-family: 'Montserrat', sans-serif;
-  font-size: 14px;
-  outline: none;
-}
-select option { background: #0B1120; color: white; }
-input:focus, textarea:focus, select:focus { border-color: #FDE047; background: rgba(0,0,0,0.4); }
-
-button {
-  background: linear-gradient(135deg, #FDE047, #D4AF37);
-  color: #0B1120;
-  font-weight: 800;
-  border: none;
-  cursor: pointer;
-  letter-spacing: 1px;
-  margin-top: 8px;
-  border-radius: 12px;
-  white-space: normal;
-  word-wrap: break-word;
-}
-button:active { transform: scale(0.97); }
-button.btn-sec { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); }
-
-.row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 14px;
-}
-.row:last-child { border-bottom: none; }
-.row span { color: #E2E8F0; font-weight: 600; }
-.row b { color: #FDE047; font-size: 16px; }
-.lamp-status { font-size: 11px; padding: 4px 10px; border-radius: 10px; background: rgba(255,255,255,0.05); color: #94A3B8; }
-
-.lamp-buttons { display: flex; gap: 10px; margin-bottom: 12px; }
-.lamp-buttons button { flex: 1; border-radius: 50px; padding: 12px; font-size: 13px; margin: 0; }
-.btn-on { background: linear-gradient(135deg, #10B981, #059669); color: white; border: none; }
-.btn-off { background: linear-gradient(135deg, #EF4444, #B91C1C); color: white; border: none; }
-
-.mic-container { text-align: center; }
-#btnMic {
-  width: 80px; height: 80px; border-radius: 50%; font-size: 32px;
-  display: grid; place-items: center; margin: 0 auto;
-  background: linear-gradient(135deg, #38BDF8, #0284C7);
-  color: white; border: none; box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
-}
-
-/* ===== GRID JADWAL DENGAN LABEL ===== */
-.jam-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 10px 0;
-}
-.jam-item { flex: 1 1 45%; min-width: 0; }
-.jam-item label {
-  display: block; font-size: 11px; font-weight: 700;
-  color: #FDE047; margin-bottom: 4px; letter-spacing: 1px;
-}
-.jam-item input[type="time"] { width: 100%; margin: 0; min-width: 0; }
-@media (max-width: 380px) { .jam-item { flex: 1 1 100%; } }
-
-.bottom-nav {
-  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-  width: 90%; max-width: 400px; height: 70px;
-  background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 35px;
-  display: flex; justify-content: space-around; align-items: center;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); z-index: 9999;
-}
-.nav-item {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: #64748B; font-size: 10px; font-weight: 600; letter-spacing: 1px;
-  cursor: pointer; width: 60px; height: 100%; transition: 0.3s;
-}
-.nav-item .icon { font-size: 22px; margin-bottom: 4px; transition: 0.3s; }
-.nav-item.active { color: #FDE047; }
-.nav-item.active .icon { transform: translateY(-3px); text-shadow: 0 0 15px rgba(253, 224, 71, 0.5); }
-
-#toast {
-  position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(100px);
-  background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(10px);
-  color: #FDE047; padding: 14px 24px; border-radius: 30px;
-  font-weight: 600; font-size: 13px; border: 1px solid rgba(253,224,71,0.3);
-  transition: transform .4s; z-index: 99999; width: max-content; max-width: 90%; text-align: center;
-}
-#toast.show { transform: translateX(-50%) translateY(0); }
-#toast.error { color: #FCA5A5; border-color: rgba(220,38,38,0.3); }
-</style>
-</head>
-
-<body>
-<div class="container">
-
-<header class="header">
-  <h1>MASJID NURUL HASANAH</h1>
-  <p>SMART MOSQUE APP</p>
-  <div id="status" class="status">Menghubungkan...</div>
-</header>
-
-<!-- TAB 1: HOME -->
-<div id="tab-home" class="tab-content active">
-  <div class="panel">
-    <h3>🕌 Jadwal Salat</h3>
-    <div class="row"><span>Subuh</span><b id="subuh">--:--</b></div>
-    <div class="row"><span>Zuhur</span><b id="zuhur">--:--</b></div>
-    <div class="row"><span>Asar</span><b id="ashar">--:--</b></div>
-    <div class="row"><span>Magrib</span><b id="magrib">--:--</b></div>
-    <div class="row"><span>Isya</span><b id="isya">--:--</b></div>
-  </div>
-
-  <div class="panel mic-container">
-    <h3 style="justify-content:center;">🎙️ Asisten Suara</h3>
-    <button type="button" id="btnMic" onclick="mulaiDengar()">🎤</button>
-    <p id="statusSuara" style="margin-top:15px; font-size:12px; color:#94A3B8;">Tekan mikrofon lalu bicara...</p>
-  </div>
-</div>
-
-<!-- TAB 2: KONTROL -->
-<div id="tab-kontrol" class="tab-content">
-  <div class="panel">
-    <h3>💡 Kendali Lampu</h3>
-    <div class="row"><span>Lampu Teras</span><span id="statusTeras" class="lamp-status">-</span></div>
-    <div class="lamp-buttons">
-      <button onclick="kirimPerintah('TERAS_ON')" class="btn-on">ON</button>
-      <button onclick="kirimPerintah('TERAS_OFF')" class="btn-off">OFF</button>
-    </div>
-    <div class="row"><span>Lampu Dalam</span><span id="statusDalam" class="lamp-status">-</span></div>
-    <div class="lamp-buttons">
-      <button onclick="kirimPerintah('DALAM_ON')" class="btn-on">ON</button>
-      <button onclick="kirimPerintah('DALAM_OFF')" class="btn-off">OFF</button>
-    </div>
-    <div class="row"><span>Lampu Luar</span><span id="statusLuar" class="lamp-status">-</span></div>
-    <div class="lamp-buttons">
-      <button onclick="kirimPerintah('LUAR_ON')" class="btn-on">ON</button>
-      <button onclick="kirimPerintah('LUAR_OFF')" class="btn-off">OFF</button>
-    </div>
-    <div class="row"><span>Lampu Extra</span><span id="statusExtra" class="lamp-status">-</span></div>
-    <div class="lamp-buttons">
-      <button onclick="kirimPerintah('EXTRA_ON')" class="btn-on">ON</button>
-      <button onclick="kirimPerintah('EXTRA_OFF')" class="btn-off">OFF</button>
-    </div>
-    <div style="display:flex; gap:10px; margin-top:15px;">
-      <button onclick="kirimBerurutan('ON')" class="btn-sec" style="border-color:#10B981; color:#10B981;">NYALAKAN SEMUA</button>
-      <button onclick="kirimBerurutan('OFF')" class="btn-sec" style="border-color:#EF4444; color:#EF4444;">MATIKAN SEMUA</button>
-    </div>
-  </div>
-  <div class="panel">
-    <h3>🔔 Alarm & Bel</h3>
-    <div class="lamp-buttons">
-      <button onclick="kirimPerintah('ALARM_ON')" class="btn-on">AKTIFKAN</button>
-      <button onclick="kirimPerintah('ALARM_OFF')" class="btn-off">MATIKAN</button>
-    </div>
-    <button onclick="kirimPerintah('TEST_BUZZER')" class="btn-sec">UJI BEL</button>
-    <div style="display:flex; gap:10px; margin-top:10px;">
-      <input type="number" id="durasiBuzzer" value="2000" min="100" max="10000" placeholder="Durasi (ms)">
-      <button onclick="kirimPerintah('DURASI:' + document.getElementById('durasiBuzzer').value)" style="flex:1;">SIMPAN</button>
-    </div>
-  </div>
-</div>
-
-<!-- TAB 3: SETELAN -->
-<div id="tab-setelan" class="tab-content">
-  <div class="panel">
-    <h3>📍 Pengaturan Lokasi & Zona Waktu</h3>
-    <label>Lintang (Latitude)</label>
-    <input type="number" id="inputLat" step="0.0001" value="-8.6000" placeholder="Contoh: -8.5833">
-    <label>Bujur (Longitude)</label>
-    <input type="number" id="inputLon" step="0.0001" value="116.1333" placeholder="Contoh: 116.1167">
-    <label>Zona Waktu</label>
-    <select id="inputTz">
-      <option value="7">WIB (UTC+7)</option>
-      <option value="8" selected>WITA (UTC+8)</option>
-      <option value="9">WIT (UTC+9)</option>
-    </select>
-    <button onclick="kirimKoordinat()" style="background:#0284c7">SIMPAN KOORDINAT & ZONA WAKTU</button>
-  </div>
-  
-  <div class="panel">
-    <h3>⚙️ Mode Jadwal</h3>
-    <button onclick="kirimPerintah('MODE_AUTO')" class="btn-sec" style="margin-bottom:10px;">AKTIFKAN MODE OTOMATIS</button>
-    <div class="jam-grid">
-      <div class="jam-item"><label>Subuh</label><input type="time" id="manualSubuh" value="04:30"></div>
-      <div class="jam-item"><label>Zuhur</label><input type="time" id="manualZuhur" value="12:05"></div>
-      <div class="jam-item"><label>Asar</label><input type="time" id="manualAshar" value="15:20"></div>
-      <div class="jam-item"><label>Magrib</label><input type="time" id="manualMagrib" value="18:15"></div>
-      <div class="jam-item"><label>Isya</label><input type="time" id="manualIsya" value="19:30"></div>
-    </div>
-    <button onclick="kirimJadwalManual()">SIMPAN JADWAL MANUAL</button>
-  </div>
-
-  <div class="panel">
-    <h3>📢 Running Text</h3>
-    <textarea id="teksPengumuman" rows="2" placeholder="Ketik pengumuman..."></textarea>
-    <button onclick="kirimPengumuman()">KIRIM PENGUMUMAN</button>
-    <button onclick="hapusPengumuman()" class="btn-sec" style="color:#EF4444;">HAPUS PENGUMUMAN</button>
-    <div style="display:flex; gap:10px; margin-top:10px;">
-      <input type="number" id="kecepatanRunningText" value="25" min="5" max="60" placeholder="Kecepatan (detik)">
-      <button onclick="aturKecepatanRunningText()" style="flex:1;">SIMPAN</button>
-    </div>
-  </div>
-</div>
-
-</div>
-
-<!-- NAVIGASI BAWAH -->
-<div class="bottom-nav">
-  <div class="nav-item active" onclick="bukaTab('home', this)"><div class="icon">🏠</div><span>HOME</span></div>
-  <div class="nav-item" onclick="bukaTab('kontrol', this)"><div class="icon">💡</div><span>KONTROL</span></div>
-  <div class="nav-item" onclick="bukaTab('setelan', this)"><div class="icon">⚙️</div><span>SETELAN</span></div>
-</div>
-
-<div id="toast"></div>
-
-<script>
-function bukaTab(namaTab, elemenNav) {
-  const semuaTab = document.querySelectorAll(".tab-content");
-  semuaTab.forEach(tab => tab.classList.remove("active"));
-  const semuaNav = document.querySelectorAll(".nav-item");
-  semuaNav.forEach(nav => nav.classList.remove("active"));
-  document.getElementById("tab-" + namaTab).classList.add("active");
-  elemenNav.classList.add("active");
-}
-
-const MQTT_URL = "wss://i165de43.ala.asia-southeast1.emqxsl.com:8084/mqtt";
-const MQTT_USER = "smart230506"; 
-const MQTT_PASS = "smart230506"; 
-const TOPIC_DATA = "smartjam/masjid/data";
-const TOPIC_DALAM_STATUS = "smartjam/masjid/lampu/dalam/status";
-const TOPIC_TERAS_STATUS = "smartjam/masjid/lampu/teras/status";
-const TOPIC_LUAR_STATUS = "smartjam/masjid/lampu/luar/status";
-const TOPIC_EXTRA_STATUS = "smartjam/masjid/lampu/extra/status";
-
-let client = null;
-
-let toastTimer = null;
-function tampilkanToast(pesan, tipe) {
-  const toast = document.getElementById("toast");
-  toast.textContent = pesan;
-  toast.className = tipe === "error" ? "show error" : "show";
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function() { toast.className = ""; }, 3000);
-}
-
-function ubahStatus(teks, warna) {
-  const status = document.getElementById("status");
-  status.textContent = teks;
-  status.style.color = warna;
-  if (teks.includes("TERHUBUNG")) status.classList.add("connected");
-  else status.classList.remove("connected");
-}
-
-function tampilkanStatusLampu(id, pesan) {
-  const elemen = document.getElementById(id);
-  const status = pesan.toString().trim().toUpperCase();
-  if (status === "ON") { elemen.textContent = "MENYALA"; elemen.style.color = "#10B981"; elemen.style.background = "rgba(16, 185, 129, 0.15)"; }
-  else if (status === "OFF") { elemen.textContent = "MATI"; elemen.style.color = "#EF4444"; elemen.style.background = "rgba(239, 68, 68, 0.15)"; }
-}
-
-function connectMQTT() {
-  if (client) { try { client.end(true); } catch(e){} }
-  ubahStatus("Menghubungkan...", "#b45309");
-  
-  client = mqtt.connect(MQTT_URL, { username: MQTT_USER, password: MQTT_PASS, clientId: "dashboard_" + Math.random().toString(16).slice(2), clean: true });
-
-  client.on("connect", function() {
-    ubahStatus("✅ TERHUBUNG", "#16a34a");
-    client.subscribe(TOPIC_DATA, {qos:1});
-    client.subscribe(TOPIC_DALAM_STATUS, {qos:1});
-    client.subscribe(TOPIC_TERAS_STATUS, {qos:1});
-    client.subscribe(TOPIC_LUAR_STATUS, {qos:1});
-    client.subscribe(TOPIC_EXTRA_STATUS, {qos:1});
-  });
-
-  client.on("message", function(topic, message) {
-    if (topic === TOPIC_DALAM_STATUS) { tampilkanStatusLampu("statusDalam", message); return; }
-    if (topic === TOPIC_TERAS_STATUS) { tampilkanStatusLampu("statusTeras", message); return; }
-    if (topic === TOPIC_LUAR_STATUS) { tampilkanStatusLampu("statusLuar", message); return; }
-    if (topic === TOPIC_EXTRA_STATUS) { tampilkanStatusLampu("statusExtra", message); return; }
-    
-    if (topic !== TOPIC_DATA) return;
-    try {
-      const data = JSON.parse(message.toString());
-      document.getElementById("subuh").textContent = data.subuh || "--:--";
-      document.getElementById("zuhur").textContent = data.zuhur || "--:--";
-      document.getElementById("ashar").textContent = data.ashar || "--:--";
-      document.getElementById("magrib").textContent = data.magrib || "--:--";
-      document.getElementById("isya").textContent = data.isya || "--:--";
-    } catch(error) {}
-  });
-
-  client.on("error", function() { ubahStatus("KESALAHAN", "#dc2626"); });
-  client.on("close", function() { ubahStatus("TERPUTUS", "#dc2626"); });
-}
-
-connectMQTT();
-
-function kirimBerurutan(aksi) {
-  if (!client || !client.connected) { tampilkanToast("MQTT belum terhubung!", "error"); return; }
-  const daftarLampu = ["smartjam/masjid/lampu/teras/set", "smartjam/masjid/lampu/dalam/set", "smartjam/masjid/lampu/luar/set", "smartjam/masjid/lampu/extra/set"];
-  tampilkanToast("Aksi berurutan...");
-  daftarLampu.forEach((topic, index) => {
-    setTimeout(() => { client.publish(topic, aksi, {qos:1}); }, index * 300);
-  });
-}
-
-function kirimPerintah(perintah) {
-  if (!client || !client.connected) { tampilkanToast("MQTT belum terhubung!", "error"); return; }
-  const topicLampu = {
-    "DALAM_ON": "smartjam/masjid/lampu/dalam/set", "DALAM_OFF": "smartjam/masjid/lampu/dalam/set",
-    "TERAS_ON": "smartjam/masjid/lampu/teras/set", "TERAS_OFF": "smartjam/masjid/lampu/teras/set",
-    "LUAR_ON": "smartjam/masjid/lampu/luar/set", "LUAR_OFF": "smartjam/masjid/lampu/luar/set",
-    "EXTRA_ON": "smartjam/masjid/lampu/extra/set", "EXTRA_OFF": "smartjam/masjid/lampu/extra/set"
-  };
-  let topicTujuan = "smartjam/masjid/control";
-  let isiPesan = perintah;
-  if (topicLampu[perintah]) {
-    topicTujuan = topicLampu[perintah];
-    isiPesan = perintah.endsWith("_ON") ? "ON" : "OFF";
+  if (pesan == "ALARM_ON") alarmAktif = true;
+  else if (pesan == "ALARM_OFF") alarmAktif = false;
+  else if (pesan == "TEST_BUZZER") tone(BUZZER_PIN, 2000, buzzerDuration);
+  else if (pesan.startsWith("DURASI:")) { int d = pesan.substring(7).toInt(); if (d >= 100 && d <= 10000) buzzerDuration = d; }
+  else if (pesan == "MODE_AUTO") modeManual = false;
+  else if (pesan.startsWith("KOORDINAT:")) {
+    String dataKoordinat = pesan.substring(10);
+    int koma = dataKoordinat.indexOf(',');
+    if (koma != -1) {
+      LATITUDE = dataKoordinat.substring(0, koma).toFloat();
+      LONGITUDE = dataKoordinat.substring(koma + 1).toFloat();
+      preferences.putDouble("lat", LATITUDE);
+      preferences.putDouble("lon", LONGITUDE);
+    }
   }
-  client.publish(topicTujuan, isiPesan, {qos:1}, function(err) {
-    if (!err) tampilkanToast("Perintah: " + perintah);
-  });
+  else if (pesan.startsWith("ZONA:")) {
+    TIMEZONE = pesan.substring(5).toFloat();
+    preferences.putDouble("tz", TIMEZONE);
+    configTime((long)(TIMEZONE * 3600), 0, "pool.ntp.org", "time.nist.gov");
+  }
+  else if (pesan.startsWith("JADWAL:")) {
+    String jadwal = pesan.substring(7); int posisi = 0; bool valid = true; char jadwalBaru[5][6];
+    for (int i = 0; i < 5; i++) {
+      int koma = jadwal.indexOf(',', posisi); String jam;
+      if (i < 4) {
+        if (koma == -1) { valid = false; break; }
+        jam = jadwal.substring(posisi, koma); posisi = koma + 1;
+      } else {
+        if (koma != -1) { valid = false; break; }
+        jam = jadwal.substring(posisi);
+      }
+      if (jam.length() != 5 || jam.charAt(2) != ':') { valid = false; break; }
+      jam.toCharArray(jadwalBaru[i], 6);
+    }
+    if (valid) { for (int i = 0; i < 5; i++) strcpy(prayerTimes[i], jadwalBaru[i]); modeManual = true; }
+  }
 }
 
-function kirimKoordinat() {
-  const lat = document.getElementById("inputLat").value;
-  const lon = document.getElementById("inputLon").value;
-  const tz = document.getElementById("inputTz").value;
-  if (!lat || !lon) { tampilkanToast("Isi Lintang dan Bujur!", "error"); return; }
+// ==========================================
+// 8. RECONNECT MQTT & PUBLISH
+// ==========================================
+void reconnectMQTT() {
+  if (mqttClient.connected() || WiFi.status() != WL_CONNECTED || millis() - lastMqttAttempt < 5000) return;
+  lastMqttAttempt = millis();
   
-  // Kirim koordinat
-  const perintahKoordinat = "KOORDINAT:" + lat + "," + lon;
-  client.publish("smartjam/masjid/control", perintahKoordinat, { qos: 1 });
+  String clientId = "SmartMosque-" + String(random(0xffff), HEX);
+  if (mqttClient.connect(clientId.c_str(), mqtt_user, mqtt_password)) {
+    mqttClient.subscribe("smartjam/masjid/control");
+    mqttClient.subscribe("smartjam/masjid/lampu/teras/set");
+    mqttClient.subscribe("smartjam/masjid/lampu/dalam/set");
+    mqttClient.subscribe("smartjam/masjid/lampu/luar/set");
+    mqttClient.subscribe("smartjam/masjid/lampu/extra/set");
+    setLampuTeras(lampuTerasMenyala); setLampuDalam(lampuDalamMenyala); setLampuLuar(lampuLuarMenyala); setLampuExtra(lampuExtraMenyala);
+  }
+}
+
+void publishPrayerData(struct tm now) {
+  if (!mqttClient.connected() || millis() - lastMqttPublish < 2000) return;
+  lastMqttPublish = millis();
+  char waktu[9], tanggal[20], data[450];
+  strftime(waktu, sizeof(waktu), "%H:%M:%S", &now);
+  strftime(tanggal, sizeof(tanggal), "%d-%m-%Y", &now);
+  snprintf(data, sizeof(data), "{\"jam\":\"%s\",\"tanggal\":\"%s\",\"subuh\":\"%s\",\"zuhur\":\"%s\",\"ashar\":\"%s\",\"magrib\":\"%s\",\"isya\":\"%s\",\"alarm\":%s,\"notifikasi\":\"%s\"}",
+    waktu, tanggal, prayerTimes[0], prayerTimes[1], prayerTimes[2], prayerTimes[3], prayerTimes[4], alarmAktif ? "true" : "false", prayerNotification.c_str());
+  mqttClient.publish("smartjam/masjid/data", data);
+}
+
+// ==========================================
+// 9. RUMUS HISAB (100% EXCEL VBA + UTC BEBAS)
+// ==========================================
+const double PI_VALUE = 3.14159265358979323846;
+double rad(double s) { return s * PI_VALUE / 180.0; }
+double deg(double s) { return s * 180.0 / PI_VALUE; }
+double ModX(double data1, double data2) { return data1 - data2 * floor(data1 / data2); }
+
+double hitungWaktuSalat(int tanggal, int bulan, int tahun, double LT, double BT, double TZ, double ihtiyat, String waktu) {
+  int Y, M, A, B;
+  double D = tanggal;
+  if (bulan < 3) { M = bulan + 12; Y = tahun - 1; } else { M = bulan; Y = tahun; }
+  if (tahun < 1583) { A = 0; B = 0; } else { A = floor(Y / 100); B = 2 + floor(A / 4) - A; }
+
+  double JD = 1720994.5 + floor(365.25 * Y) + floor(30.6001 * (M + 1)) + B + D;
+  double y_ = tahun + (bulan - 1.0) / 12.0 + tanggal / 365.0;
+  double u = 0; if (y_ > 1985 && Y < 2050) { u = (Y - 2000) / 100.0; }
   
-  // Kirim zona waktu
-  const perintahZona = "ZONA:" + tz;
-  client.publish("smartjam/masjid/control", perintahZona, { qos: 1 }, function(err) {
-    if (err) tampilkanToast("Gagal mengirim zona waktu!", "error");
-    else tampilkanToast("Koordinat & Zona Waktu dikirim!");
-  });
+  double DeltaT;
+  if (y_ < 2005) DeltaT = 63.86 + 33.45 * u - 603.74 * pow(u, 2) + 1727.5 * pow(u, 3) + 65181.4 * pow(u, 4) + 237359.9 * pow(u, 5);
+  else DeltaT = 62.92 + 32.217 * u + 55.89 * pow(u, 2);
+
+  double JDE = JD + DeltaT / 86400.0;
+  double T = (JDE - 2451545.0) / 36525.0;
+  double L0 = ModX(280.46646 + 36000.76923 * T + 0.0003032 * pow(T, 2), 360);
+  double M0 = ModX(357.52911 + 35999.05029 * T + 0.0001537 * pow(T, 2), 360);
+  double ec = 0.016708639 - 0.000042037 * T - 0.0000001267 * pow(T, 2);
+  double C = (1.914602 - 0.004817 * T - 0.000014 * pow(T, 2)) * sin(rad(M0)) + (0.019993 - 0.000101 * T) * sin(2 * rad(M0)) + 0.000289 * sin(3 * rad(M0));
+  double L = ModX(L0 + C, 360);
+  double M1 = ModX(M0 + C, 360);
+  double Omega = ModX(125.04 - 1934.136 * T, 360);
+  double epsilon = (23.439291111111 - 0.013004166667 * T - 0.2222221638889 * pow(T, 2) + 0.000005036111 * pow(T, 3)) + 0.00256 * cos(rad(Omega));
+  double deklinasi = deg(asin(sin(rad(epsilon)) * sin(rad(L))));
+  double EoT = (-(1789 + 237 * T) * sin(rad(L0)) - (7146 - 62 * T) * cos(rad(L0)) + (9934 - 14 * T) * sin(2 * rad(L0)) - (29 + 5 * T) * cos(2 * rad(L0)) + (74 + 10 * T) * sin(3 * rad(L0)) + (320 - 4 * T) * cos(3 * rad(L0)) - 212 * sin(4 * rad(L0))) / 60000.0;
+
+  double KWD = ((TZ * 15.0) - BT) / 15.0;
+  double Zuhur = (12.0 - EoT) + KWD + ihtiyat / 60.0;
+  double ZM = fabs(deklinasi - LT);
+  double hAsar = deg(atan(1.0 / (tan(rad(ZM)) + 1.0)));
+  
+  double tAsar = deg(acos(sin(rad(hAsar)) / cos(rad(deklinasi)) / cos(rad(LT)) - tan(rad(deklinasi)) * tan(rad(LT))));
+  double tMagrib = deg(acos(sin(rad(-1.0)) / cos(rad(deklinasi)) / cos(rad(LT)) - tan(rad(deklinasi)) * tan(rad(LT))));
+  double tIsya = deg(acos(sin(rad(-18.0)) / cos(rad(deklinasi)) / cos(rad(LT)) - tan(rad(deklinasi)) * tan(rad(LT))));
+  double tSubuh = deg(acos(sin(rad(-20.0)) / cos(rad(deklinasi)) / cos(rad(LT)) - tan(rad(deklinasi)) * tan(rad(LT))));
+
+  double Asar = Zuhur + tAsar / 15.0;
+  double Magrib = Zuhur + tMagrib / 15.0;
+  double Isya = Zuhur + tIsya / 15.0;
+  double Subuh = Zuhur - tSubuh / 15.0;
+
+  if (waktu == "Subuh") return Subuh; if (waktu == "Zuhur") return Zuhur;
+  if (waktu == "Asar") return Asar; if (waktu == "Magrib") return Magrib;
+  if (waktu == "Isya") return Isya; return 0;
 }
 
-function kirimJadwalManual() {
-  if (!client || !client.connected) return;
-  const s = document.getElementById("manualSubuh").value, z = document.getElementById("manualZuhur").value, a = document.getElementById("manualAshar").value, m = document.getElementById("manualMagrib").value, i = document.getElementById("manualIsya").value;
-  if (!s || !z || !a || !m || !i) return;
-  client.publish("smartjam/masjid/control", "JADWAL:" + [s, z, a, m, i].join(","), { qos: 1 }, function(err) {
-    if (!err) tampilkanToast("Jadwal dikirim.");
-  });
+void formatTime(double minutes, char *output) {
+  int total = ((int)floor(minutes * 60)) % 1440;
+  if (total < 0) total += 1440;
+  snprintf(output, 6, "%02d:%02d", total / 60, total % 60);
 }
 
-function kirimPengumuman() {
-  const teks = document.getElementById("teksPengumuman").value.trim();
-  if (!teks || !client) return;
-  client.publish("smartjam/masjid/runningtext", teks, {qos:1, retain:true}, function(err) {
-    if (!err) tampilkanToast("Pengumuman terkirim!");
-  });
+void hitungSemuaJadwal(struct tm now) {
+  int tgl = now.tm_mday; int bln = now.tm_mon + 1; int thn = now.tm_year + 1900;
+
+  formatTime(hitungWaktuSalat(tgl, bln, thn, LATITUDE, LONGITUDE, TIMEZONE, IHTIYAT, "Subuh"), prayerTimes[0]);
+  formatTime(hitungWaktuSalat(tgl, bln, thn, LATITUDE, LONGITUDE, TIMEZONE, IHTIYAT, "Zuhur"), prayerTimes[1]);
+  formatTime(hitungWaktuSalat(tgl, bln, thn, LATITUDE, LONGITUDE, TIMEZONE, IHTIYAT, "Asar"), prayerTimes[2]);
+  formatTime(hitungWaktuSalat(tgl, bln, thn, LATITUDE, LONGITUDE, TIMEZONE, IHTIYAT, "Magrib"), prayerTimes[3]);
+  formatTime(hitungWaktuSalat(tgl, bln, thn, LATITUDE, LONGITUDE, TIMEZONE, IHTIYAT, "Isya"), prayerTimes[4]);
 }
 
-function hapusPengumuman() {
-  if (!client) return;
-  client.publish("smartjam/masjid/runningtext", " ", {qos:1, retain:true}, function(err) {
-    if (!err) { document.getElementById("teksPengumuman").value = ""; tampilkanToast("Dihapus."); }
-  });
+// ==========================================
+// 10. CEK ALARM
+// ==========================================
+int lastAlertDay = -1, lastAlertYear = -1; byte prayerAlertMask = 0;
+void checkPrayerAlert(struct tm now) {
+  int currentMinute = now.tm_hour * 60 + now.tm_min;
+  if (now.tm_yday != lastAlertDay || now.tm_year != lastAlertYear) { lastAlertDay = now.tm_yday; lastAlertYear = now.tm_year; prayerAlertMask = 0; }
+  const char* names[5] = {"SUBUH", "ZUHUR", "ASAR", "MAGRIB", "ISYA"};
+  for (int i = 0; i < 5; i++) {
+    int h = (prayerTimes[i][0] - '0') * 10 + (prayerTimes[i][1] - '0');
+    int m = (prayerTimes[i][3] - '0') * 10 + (prayerTimes[i][4] - '0');
+    if (currentMinute == (h * 60 + m) && !(prayerAlertMask & (1 << i))) {
+      prayerAlertMask |= (1 << i); prayerNotification = names[i];
+      if (alarmAktif) tone(BUZZER_PIN, 1000, buzzerDuration);
+    }
+  }
 }
 
-function aturKecepatanRunningText() {
-  const k = Number(document.getElementById("kecepatanRunningText").value);
-  if (!client) return;
-  client.publish("smartjam/masjid/kecepatan", String(k), {qos:1, retain:true}, function(err) {
-    if (!err) tampilkanToast("Kecepatan: " + k + "s");
-  });
+// ==========================================
+// 11. SETUP & LOOP
+// ==========================================
+unsigned long lastPageChange = 0; bool showSchedule = true;
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin(21, 22);
+  
+  preferences.begin("masjid", false);
+  LATITUDE = preferences.getDouble("lat", -8.6000);
+  LONGITUDE = preferences.getDouble("lon", 116.1333);
+  TIMEZONE = preferences.getDouble("tz", 8.0);
+  
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(RELAY_TERAS, OUTPUT); pinMode(RELAY_DALAM, OUTPUT); pinMode(RELAY_LUAR, OUTPUT); pinMode(RELAY_EXTRA, OUTPUT);
+  setLampuTeras(false); setLampuDalam(false); setLampuLuar(false); setLampuExtra(false);
+
+  oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+  oled.clearDisplay(); oled.setTextColor(SSD1306_WHITE); oled.setTextSize(1);
+  oled.setCursor(0, 15); oled.println("SMART JAM MASJID"); oled.setCursor(0, 30); oled.println("NURUL HASANAH"); 
+  oled.setCursor(0, 50); oled.println("Cari WiFi: SmartMasjid-Setup"); 
+  oled.display();
+
+  WiFiManager wifiManager;
+  if (!wifiManager.startConfigPortal("SmartMasjid-Setup")) {
+    Serial.println("Portal gagal atau waktu habis. Restart...");
+    delay(3000);
+    ESP.restart();
+  }
+
+  Serial.println("\nWiFi Terhubung!");
+  oled.clearDisplay();
+  oled.setCursor(0, 15); oled.println("WiFi Terhubung!"); 
+  oled.setCursor(0, 30); oled.println(WiFi.localIP());
+  oled.display();
+  delay(1000);
+
+  secureClient.setCACert(root_ca);
+  mqttClient.setServer(mqtt_server, mqtt_port);
+  mqttClient.setCallback(mqttCallback);
+  configTime((long)(TIMEZONE * 3600), 0, "pool.ntp.org", "time.nist.gov");
+  
+  tone(BUZZER_PIN, 1000); delay(200); noTone(BUZZER_PIN);
 }
 
-let recognition = null;
-let sedangMendengar = false;
+void loop() {
+  if (WiFi.status() == WL_CONNECTED) reconnectMQTT();
+  if (mqttClient.connected()) mqttClient.loop();
 
-if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  recognition = new SR();
-  recognition.lang = "id-ID";
-  recognition.onstart = () => { sedangMendengar = true; document.getElementById("btnMic").style.background = "linear-gradient(135deg, #EF4444, #B91C1C)"; document.getElementById("statusSuara").textContent = "Mendengarkan..."; };
-  recognition.onresult = (event) => {
-    const teks = event.results[0][0].transcript.toLowerCase();
-    document.getElementById("statusSuara").textContent = "Anda: " + teks;
-    if (teks.includes("nyalakan semua lampu")) kirimBerurutan("ON");
-    else if (teks.includes("matikan semua lampu")) kirimBerurutan("OFF");
-    else if (teks.includes("nyalakan lampu teras")) kirimPerintah("TERAS_ON");
-    else if (teks.includes("matikan lampu teras")) kirimPerintah("TERAS_OFF");
-    else if (teks.includes("nyalakan lampu dalam")) kirimPerintah("DALAM_ON");
-    else if (teks.includes("matikan lampu dalam")) kirimPerintah("DALAM_OFF");
-    else if (teks.includes("nyalakan lampu luar")) kirimPerintah("LUAR_ON");
-    else if (teks.includes("matikan lampu luar")) kirimPerintah("LUAR_OFF");
-    else if (teks.includes("nyalakan lampu extra")) kirimPerintah("EXTRA_ON");
-    else if (teks.includes("matikan lampu extra")) kirimPerintah("EXTRA_OFF");
-    else if (teks.includes("nyalakan alarm")) kirimPerintah("ALARM_ON");
-    else if (teks.includes("matikan alarm")) kirimPerintah("ALARM_OFF");
-    else tampilkanToast("Perintah tidak dikenali.", "error");
-  };
-  recognition.onerror = () => { document.getElementById("statusSuara").textContent = "Gagal mendengar."; resetTombolMic(); };
-  recognition.onend = () => { resetTombolMic(); };
-}
-function resetTombolMic() { sedangMendengar = false; document.getElementById("btnMic").style.background = "linear-gradient(135deg, #38BDF8, #0284C7)"; }
-function mulaiDengar() {
-  if (!client || !client.connected) { tampilkanToast("Hubungkan MQTT dulu!", "error"); return; }
-  if (!recognition) { tampilkanToast("Browser tidak mendukung suara.", "error"); return; }
-  if (sedangMendengar) recognition.stop();
-  else recognition.start();
-}
+  struct tm now;
+  if (!getLocalTime(&now, 1000)) { delay(500); return; }
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js');
-  });
+  if (!modeManual) hitungSemuaJadwal(now);
+  checkPrayerAlert(now);
+  publishPrayerData(now);
+
+  if (millis() - lastPageChange >= 5000) { showSchedule = !showSchedule; lastPageChange = millis(); }
+  oled.clearDisplay(); oled.setTextColor(SSD1306_WHITE); oled.setTextSize(1);
+
+  if (showSchedule) {
+    oled.setCursor(0, 0); oled.println("JADWAL WAKTU SHALAT"); oled.drawLine(0, 10, 127, 10, SSD1306_WHITE);
+    for (int i = 0; i < 5; i++) {
+      oled.setCursor(5, 12 + i * 10); oled.print(prayerNames[i]);
+      oled.setCursor(88, 12 + i * 10); oled.print(prayerTimes[i]);
+    }
+  } else {
+    char clockText[9], dateText[20];
+    strftime(clockText, sizeof(clockText), "%H:%M:%S", &now);
+    strftime(dateText, sizeof(dateText), "%d-%m-%Y", &now);
+    oled.setCursor(0, 0); oled.println("MASJID NURUL HASANAH");
+    oled.setTextSize(2); oled.setCursor(8, 16); oled.println(clockText);
+    oled.setTextSize(1); oled.setCursor(8, 42); oled.print("Tanggal: "); oled.println(dateText);
+    oled.setCursor(8, 54); oled.print("Lampu:"); 
+    if(lampuTerasMenyala) oled.print("T ");
+    if(lampuDalamMenyala) oled.print("D ");
+    if(lampuLuarMenyala)  oled.print("L ");
+    if(lampuExtraMenyala) oled.print("E ");
+  }
+  oled.display();
+  delay(100);
 }
-</script>
-</body>
-</html>
